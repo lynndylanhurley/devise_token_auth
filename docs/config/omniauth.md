@@ -94,3 +94,43 @@ OmniAuth.config.full_host = "http://app-name.dev"
 # when using xip.io
 OmniAuth.config.full_host = "http://xxx.xxx.xxx.app-name.xip.io"
 ~~~
+
+## Testing OmniAuth locally and in CI
+
+To test OAuth2 sign-in locally or in CI without registering real GitHub, Facebook or Google apps, point OmniAuth's `client_options` at [Mockatoo](https://mockatoo.globalunderdog.com), a hosted mock OAuth provider. Do this only in `development` and `test`. Production keeps using your real credentials and the providers' default URLs.
+
+~~~ruby
+# config/initializers/omniauth.rb
+Rails.application.config.middleware.use OmniAuth::Builder do
+  use_mock = Rails.env.development? || Rails.env.test?
+  origin = 'https://app.mockatoo.globalunderdog.com'
+
+  github_options = { scope: 'user:email' }
+  facebook_options = { scope: 'email' }
+
+  if use_mock
+    github_options[:client_options] = {
+      site: "#{origin}/github/api/v3",
+      authorize_url: "#{origin}/github/login/oauth/authorize",
+      token_url: "#{origin}/github/login/oauth/access_token"
+    }
+    facebook_options[:client_options] = {
+      site: "#{origin}/facebook/graph",
+      authorize_url: "#{origin}/facebook/dialog/oauth",
+      token_url: "#{origin}/facebook/graph/oauth/access_token"
+    }
+  end
+
+  provider :github,
+           ENV['GITHUB_KEY'] || ('mockatoo' if use_mock),
+           ENV['GITHUB_SECRET'] || ('mockatoo-secret' if use_mock),
+           github_options
+
+  provider :facebook,
+           ENV['FACEBOOK_KEY'] || ('mockatoo' if use_mock),
+           ENV['FACEBOOK_SECRET'] || ('mockatoo-secret' if use_mock),
+           facebook_options
+end
+~~~
+
+Google (`omniauth-google-oauth2`) needs a small subclass to override its hardcoded `userinfo`/`tokeninfo` URLs and issuer checks. See the [Rails + OmniAuth example](https://github.com/mockatoo/examples/tree/main/omniauth-rails) and the [Rails docs](https://mockatoo.globalunderdog.com/docs/rails) for the full setup.
